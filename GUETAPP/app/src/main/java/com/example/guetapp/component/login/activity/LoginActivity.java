@@ -49,7 +49,6 @@ public class LoginActivity extends BaseActivity {
     protected void initViews() {
         etAccount = findViewById(R.id.et_account);
         etPassword = findViewById(R.id.et_password);
-
         btnAccountLogin = findViewById(R.id.btn_account_login);
         btnPhoneLogin = findViewById(R.id.btn_phone_login);
         btnRegister = findViewById(R.id.btn_register);

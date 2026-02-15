@@ -86,49 +86,28 @@ class SharedChannel {
   /// 注册：调用 UserRepository 发起网络请求，返回注册结果
   /// 只返回bool值给原生，true表示注册成功，false表示注册失败
   Future<bool> _handleFlutterRegister(MethodCall call) async {
-    print('═══════════════════════════════════════════════════════════');
-    print('🔵 注册流程开始');
-    print('═══════════════════════════════════════════════════════════');
+
     try {
-      print('📝 步骤1: 解析参数');
       final args = Map<String, dynamic>.from(call.arguments as Map);
       final username = args['userName'] as String? ?? '';
       final password = args['passWord'] as String? ?? '';
-      print('   用户名: $username');
-      print('   密码: ${password.isNotEmpty ? '***' : '(空)'}');
 
-      print('📝 步骤2: 准备调用 UserRepository.register()');
       // 调用 UserRepository 发起注册请求
       final result = await UserRepository.instance.register(
         username: username,
         password: password,
       );
-      print('📝 步骤3: UserRepository.register() 调用完成');
-
-      print('═══════════════════════════════════════════════════════════');
-      print('📥 注册请求返回结果:');
-      print('═══════════════════════════════════════════════════════════');
-      print('   返回数据: $result');
 
       // 检查注册结果
       final code = result['code'] as int?;
       final msg = result['msg'] as String? ?? '';
 
-      print('   解析结果:');
-      print('   code: $code');
-      print('   msg: $msg');
-
       // 判断是否注册成功：code == 0 且 msg == "success"
       final isSuccess = code == 0 && msg == 'success';
-      print('   注册${isSuccess ? "成功" : "失败"}');
-      print('═══════════════════════════════════════════════════════════');
-      
+
       return isSuccess;
     } catch (e) {
       // 异常时返回false
-      print('═══════════════════════════════════════════════════════════');
-      print('❌ 注册异常: $e');
-      print('═══════════════════════════════════════════════════════════');
       return false;
     }
   }
