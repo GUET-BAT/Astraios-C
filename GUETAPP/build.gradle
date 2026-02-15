@@ -33,27 +33,22 @@ buildscript {
                 basic(BasicAuthentication)
             }
         }
-
         maven { url 'https://repo1.maven.org/maven2/' }
     }
-
-
 }
-
 
 
 plugins {
     alias(libs.plugins.android.application) apply false
 }
 
-// 确保所有模块都能访问Google/Maven Central以及Flutter官方仓库
+
 allprojects {
     repositories {
         google()
         mavenCentral()
-        // Flutter依赖官方仓库
-        maven { url 'https://storage.googleapis.com/download.flutter.io' }
-        // 如需国内镜像，可取消注释
-        // maven { url 'https://storage.flutter-io.cn/download.flutter.io' }
+        //改为使用国内 Flutter 镜像
+        maven { url 'https://storage.flutter-io.cn/download.flutter.io' }
+
     }
 }
