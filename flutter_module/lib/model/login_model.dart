@@ -1,14 +1,4 @@
-/// 登录响应数据模型
-///
-/// 对应接口返回结构：
-/// {
-///   "code": 0,
-///   "msg": "success",
-///   "data": {
-///     "accessToken": "xxxxxx",
-///     "refreshToken": "xxxxxx"
-///   }
-/// }
+
 class LoginModel {
   final int code;
   final String msg;
@@ -55,8 +45,8 @@ class LoginData {
 
   factory LoginData.fromJson(Map<String, dynamic> json) {
     return LoginData(
-      accessToken: json['accessToken'] as String? ?? '',
-      refreshToken: json['refreshToken'] as String? ?? '',
+      accessToken: json['access_token'] as String? ?? '',
+      refreshToken: json['refresh_token'] as String? ?? '',
     );
   }
 

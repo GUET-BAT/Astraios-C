@@ -13,9 +13,13 @@
             <option value="$PROJECT_DIR$/app" />
             <option value="$PROJECT_DIR$/../flutter_module" />
             <option value="$PROJECT_DIR$/../flutter_module/.android/Flutter" />
+            <option value="$PROJECT_DIR$/../../flutter_pub_cache/hosted/pub.flutter-io.cn/path_provider_android-2.2.3/android" />
+            <option value="$PROJECT_DIR$/../../flutter_pub_cache/hosted/pub.flutter-io.cn/shared_preferences_android-2.2.1/android" />
+            <option value="$PROJECT_DIR$/../../flutter_pub_cache/hosted/pub.flutter-io.cn/sqflite-2.3.2/android" />
           </set>
         </option>
       </GradleProjectSettings>
     </option>
+    <option name="parallelModelFetch" value="true" />
   </component>
 </project>

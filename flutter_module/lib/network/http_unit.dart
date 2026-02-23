@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import '../Util/logUtil.dart';
+import 'token_interceptor.dart';
 import 'log_interceptor.dart';
 
 
 class HttpUnit {
   HttpUnit._internal() {
     _dio = Dio(BaseOptions(
-      baseUrl: 'https://astraios.g-oss.top/api',
+      baseUrl: 'https://astraios.g-oss.top',
     ));
+
+    // 添加鉴权拦截器（自动携带 accessToken，code==7 时自动 refresh 并重试）
+    _dio.interceptors.add(TokenInterceptor(_dio));
 
     // 添加日志拦截器
     _dio.interceptors.add(AppLogInterceptor());
-
   }
 
   static final HttpUnit shared = HttpUnit._internal();
@@ -53,11 +57,14 @@ class HttpUnit {
 
   }) async {
     try {
+      LogUtil.guetLog('post请求 path=$path body=$body');
       final response = await _dio.post(
         path,
         data: body,
       );
-      return response.data as Map<String, dynamic>;
+      final res  = response.data as Map<String, dynamic>;
+      LogUtil.guetLog('post返回 $res');
+      return res ;
     } on DioException catch (e) {
       // 处理 Dio 错误
       return _handleDioError(e);

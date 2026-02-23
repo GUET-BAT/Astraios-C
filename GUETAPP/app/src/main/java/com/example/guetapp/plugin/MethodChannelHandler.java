@@ -8,6 +8,8 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
+import com.example.guetapp.manager.SessionManager;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -192,7 +194,11 @@ public class MethodChannelHandler implements MethodChannel.MethodCallHandler {
                 result.success(50); // 实际应该从系统获取
                 break;
             case "logout":
-                handleLogout(result);
+                String logoutMsg = "您的身份信息已过期，请重新登录";
+                if (params != null && params.get("message") != null) {
+                    logoutMsg = params.get("message").toString();
+                }
+                handleLogout(result, logoutMsg);
                 break;
                 
             case "navigateToLogin":
@@ -219,17 +225,24 @@ public class MethodChannelHandler implements MethodChannel.MethodCallHandler {
         String access = safeString(args.get("accessToken"));
         String refresh = safeString(args.get("refreshToken"));
         String userName = safeString(args.get("userName"));
-        com.example.guetapp.manager.SessionManager.setTokens(activity, access, refresh, userName);
+        SessionManager.setTokens(activity, access, refresh, userName);
         result.success(true);
     }
 
     /** 退出登录：清理会话并回到登录页 */
-    private void handleLogout(MethodChannel.Result result) {
+    private void handleLogout(MethodChannel.Result result, String message) {
         if (activity == null) {
             result.error("ACTIVITY_NULL", "Activity is null", null);
             return;
         }
-        com.example.guetapp.manager.SessionManager.logout(activity);
+        SessionManager.logout(activity);
+
+        if (message != null && !message.isEmpty()) {
+            activity.runOnUiThread(() -> {
+                Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+            });
+        }
+
         Intent intent = new Intent(activity, com.example.guetapp.component.login.activity.LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         activity.startActivity(intent);
@@ -277,4 +290,3 @@ public class MethodChannelHandler implements MethodChannel.MethodCallHandler {
         flutterEngine = null;
     }
 }
-

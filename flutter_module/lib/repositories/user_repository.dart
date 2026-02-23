@@ -8,37 +8,47 @@ import '../network/http_unit.dart';
 class UserRepository {
   UserRepository._internal();
   static final UserRepository instance = UserRepository._internal();
-  String tag = '注册';
+  String tag = '登录';
 
   /// 登录接口，返回 LoginModel
   Future<LoginModel> login({
     required String userName,
     required String passWord,
-    int type = 1,
   }) async {
     final res = await HttpUnit.shared.post(
-      path: '/login/',
+      path: '/api/v1/users/login',
       body: {
-        'userName': userName,
-        'passWord': passWord,
-        'type': type,
+        'username': userName,
+        'password': passWord,
       },
     );
+
     return LoginModel.fromJson(res);
   }
 
 //获取用户信息
   Future<UserInfoModel> fetchUserInfo({String? userId}) async {
-    final path = userId == null || userId.isEmpty
-        ? '/users/self'
-        : '/users/$userId'; // 示例路径，后端确定后可直接替换
+    final path = '/api/v1/users/user-data';
 
-    final res = await HttpUnit.shared.get(path: path, parameters: {
-      if (userId != null && userId.isNotEmpty) 'user_id': userId,
-    });
+    final res = await HttpUnit.shared.get(path: path);
 
     // 这里可以根据 status / msg 做统一错误处理，当前先简单解析
     return UserInfoModel.fromApiJson(res);
+  }
+
+  /// 获取预签名 URL (用于获取头像等)
+  Future<String?> fetchPresignedUrl(String objectKey) async {
+    try {
+      final res = await HttpUnit.shared.get(
+        path: '/api/v1/users/presign-url',
+      );
+      if (res['code'] == 0 && res['data'] != null) {
+        return res['data'] as String?;
+      }
+    } catch (e) {
+      LogUtil.guetLogW('获取预签名URL失败: $e');
+    }
+    return null;
   }
 
   //注册
@@ -48,17 +58,15 @@ class UserRepository {
   }) async {
 
     try {
-      final path = '/v1/users/register';
+      final path = '/api/v1/users/register';
       final body = {'username': username, 'password': password};
-
-      LogUtil.guetLog('请求 path=$path body=$body', tag);
 
       final res = await HttpUnit.shared.post(
         path: path,
         body: body,
       );
 
-      LogUtil.guetLog('返回 $res', tag);
+
       return res;
     } catch (e, stackTrace) {
       LogUtil.guetLogEWithError('注册异常', e, stackTrace, tag);
