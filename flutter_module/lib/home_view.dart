@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'services/native_channel_service.dart';
+import 'util/preference_util.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({Key? key}) : super(key: key);
@@ -43,13 +44,12 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadUserInfo() async {
-    final data = await NativeChannelService.getUserData();
-    final bool isGuest = data['isGuest'] == true;
-    final String userName = (data['userName'] as String?) ?? '';
-    
+    final bool isLoggedIn = await PreferenceUtil.isLoggedIn();
+    final String? userName = await PreferenceUtil.getUserName();
+
     if (mounted) {
       setState(() {
-        if (isGuest || userName.isEmpty) {
+        if (!isLoggedIn || userName == null || userName.isEmpty) {
           _userDisplayName = '游客';
         } else {
           _userDisplayName = userName;
@@ -61,10 +61,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    // 在 build 时确保状态是最新的（页面可见时自动刷新）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadUserInfo();
-    });
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false, // 禁用返回按钮，避免返回到原生后再复用错误路由

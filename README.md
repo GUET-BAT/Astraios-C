@@ -45,3 +45,7 @@
 1. 确保Android Studio已正确配置
 2. 如需使用Flutter页面，请先按照FLUTTER_INTEGRATION.md集成Flutter
 3. 直接运行即可查看原生页面，Flutter页面会显示占位视图（未集成时）
+
+### 换电脑后构建失败
+
+在新 PC 上 clone 后若 Sync 成功但 Build 失败，请按 **[新 PC 构建说明](GUETAPP/BUILD_NEW_PC.md)** 操作：先生成 `flutter_module/.android`、配置 `local.properties`（含 `sdk.dir` 与 `flutter.sdk`）、确认 JDK 11+。

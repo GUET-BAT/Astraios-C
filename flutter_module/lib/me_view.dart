@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'services/native_channel_service.dart';
 import 'model/user_info_model.dart';
 import 'view_model/me_view_model.dart';
+import 'util/preference_util.dart';
+import 'util/image_util.dart';
 
 class MeView extends StatefulWidget {
   const MeView({Key? key}) : super(key: key);
@@ -45,15 +47,15 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadSession() async {
-    final data = await NativeChannelService.getUserData();
-    final bool isGuest = data['isGuest'] == true;
-    final String name = (data['userName'] as String?) ?? '';
+    final bool isLoggedIn = await PreferenceUtil.isLoggedIn();
+    final String? name = await PreferenceUtil.getUserName();
     if (mounted) {
       setState(() {
-        _isGuest = isGuest;
-        _sessionUserName = name.isNotEmpty ? name : '游客';
+        _isGuest = !isLoggedIn;
+        _sessionUserName =
+            name != null && name.isNotEmpty ? name : '游客';
       });
-      if (!isGuest) {
+      if (isLoggedIn) {
         await _viewModel.loadUserInfo();
       }
     }
@@ -61,130 +63,197 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    // 在 build 时确保状态是最新的（页面可见时自动刷新）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadSession();
-    });
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         automaticallyImplyLeading: false, // 禁用返回按钮，避免返回后复用错误路由
-        title: const Text('我的'),
+        title: const Text('我的', style: TextStyle(fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Colors.white,
+        centerTitle: true,
       ),
-      body: Center(
+      body: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              const SizedBox(height: 10),
               if (_isGuest) ...[
-                const Icon(Icons.person, size: 80, color: Colors.blue),
-                const SizedBox(height: 16),
-                Text(
-                  _sessionUserName ?? '游客',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                const Text('当前为游客登录', style: TextStyle(fontSize: 16, color: Colors.grey)),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () async {
-                    await NativeChannelService.callNativeFunction('navigateToLogin');
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-                  ),
-                  child: const Text('去登录', style: TextStyle(fontSize: 16)),
-                ),
+                _buildGuestHeader(),
               ] else ...[
-              AnimatedBuilder(
-                animation: _viewModel,
-                builder: (context, _) {
-                  final bool isLoading = _viewModel.isLoading;
-                  final String? error = _viewModel.error;
-                  final UserInfoModel? info = _viewModel.userInfo;
-
-                  if (isLoading) {
-                    return const CircularProgressIndicator();
-                  }
-
-                  if (error != null) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          error,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: _viewModel.loadUserInfo,
-                          child: const Text('重试'),
-                        ),
-                      ],
-                    );
-                  }
-
-                  if (info != null) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        info.avatar.isNotEmpty
-                            ? CircleAvatar(
-                                radius: 40,
-                                backgroundImage: NetworkImage(info.avatar),
-                              )
-                            : const Icon(
-                                Icons.person,
-                                size: 80,
-                                color: Colors.blue,
-                              ),
-                        const SizedBox(height: 16),
-                        Text(
-                          info.userName.isNotEmpty
-                              ? info.userName
-                              : '未登录用户',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          '我的页面（Flutter）',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-                    );
-                  }
-
-                  return const Text('暂无用户信息');
-                },
-              ),
+                _buildUserHeader(),
               ],
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () async {
-                  await NativeChannelService.showToast('来自我的页面的Toast');
-                },
-                child: const Text('测试Toast'),
-              ),
-              if (!_isGuest) ...[
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () async {
-                    await NativeChannelService.callNativeFunction('logout');
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.redAccent,
-                  ),
-                  child: const Text('退出登录'),
-                ),
-              ],
+              const SizedBox(height: 30),
+              _buildMenuSection(),
+              const SizedBox(height: 30),
+              if (!_isGuest) _buildLogoutButton(),
+              const SizedBox(height: 40),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildGuestHeader() {
+    return Column(
+      children: [
+        const SizedBox(height: 20),
+        ImageUtil.avatar(null, radius: 45),
+        const SizedBox(height: 16),
+        Text(
+          _sessionUserName ?? '游客',
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        const Text('登录后即可享受更多精彩内容',
+            style: TextStyle(fontSize: 14, color: Colors.grey)),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: 160,
+          height: 45,
+          child: ElevatedButton(
+            onPressed: () async {
+              await NativeChannelService.callNativeFunction('navigateToLogin');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+              elevation: 0,
+            ),
+            child: const Text('立即登录', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUserHeader() {
+    return AnimatedBuilder(
+      animation: _viewModel,
+      builder: (context, _) {
+        if (_viewModel.isLoading) {
+          return const SizedBox(
+            height: 180,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final UserInfoModel? info = _viewModel.userInfo;
+        if (info == null) {
+          return const SizedBox(
+            height: 180,
+            child: Center(child: Text('无法获取用户信息')),
+          );
+        }
+
+        final String displayName = info.nickName.isNotEmpty ? info.nickName : info.userId;
+        
+        return Column(
+          children: [
+            const SizedBox(height: 10),
+            ImageUtil.avatar(info.avatar, radius: 45),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    displayName,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _getGenderIcon(info.gender),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (info.nickName.isNotEmpty)
+              Text('ID: ${info.userId}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+            if (info.bio.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: Text(
+                  info.bio,
+                  style: const TextStyle(color: Colors.black54, fontSize: 14),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _getGenderIcon(int gender) {
+    if (gender == 1) {
+      return const Icon(Icons.male, color: Colors.blue, size: 20);
+    } else if (gender == 2) {
+      return const Icon(Icons.female, color: Colors.pinkAccent, size: 20);
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildMenuSection() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        children: [
+          _buildMenuItem(Icons.person_outline, '个人资料', () {
+            NativeChannelService.showToast('敬请期待');
+          }),
+          _buildDivider(),
+          _buildMenuItem(Icons.settings_outlined, '通用设置', () {
+            NativeChannelService.showToast('通用设置');
+          }),
+          _buildDivider(),
+          _buildMenuItem(Icons.info_outline, '关于 Astraios', () {
+            NativeChannelService.showToast('版本 1.0.0');
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuItem(IconData icon, String title, VoidCallback onTap) {
+    return ListTile(
+      onTap: onTap,
+      leading: Icon(icon, color: Colors.blue[600], size: 24),
+      title: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+      trailing: const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+    );
+  }
+
+  Widget _buildDivider() {
+    return Divider(height: 1, indent: 56, endIndent: 16, color: Colors.grey[200]);
+  }
+
+  Widget _buildLogoutButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: OutlinedButton(
+        onPressed: () async {
+          await NativeChannelService.callNativeFunction('logout');
+        },
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.redAccent,
+          side: const BorderSide(color: Colors.redAccent, width: 1),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: const Text('退出登录', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       ),
     );
   }

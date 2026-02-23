@@ -1,21 +1,21 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import '../Util/logUtil.dart';
+import 'token_interceptor.dart';
 import 'log_interceptor.dart';
 
-/// 网络请求工具类，使用 Dio 实现
-///
-/// 支持拦截器、请求取消、自动重试等高级功能
+
 class HttpUnit {
   HttpUnit._internal() {
     _dio = Dio(BaseOptions(
-      baseUrl: 'https://astraios.g-oss.top/api',
+      baseUrl: 'https://astraios.g-oss.top',
     ));
+
+    // 添加鉴权拦截器（自动携带 accessToken，code==7 时自动 refresh 并重试）
+    _dio.interceptors.add(TokenInterceptor(_dio));
 
     // 添加日志拦截器
     _dio.interceptors.add(AppLogInterceptor());
-
-    // 可以在这里添加其他拦截器，例如 token 拦截器
-    // _dio.interceptors.add(TokenInterceptor());
   }
 
   static final HttpUnit shared = HttpUnit._internal();
@@ -25,11 +25,7 @@ class HttpUnit {
   /// 获取 Dio 实例（用于高级配置）
   Dio get dio => _dio;
 
-  /// GET 请求
-  ///
-  /// [path] 对应具体接口路径，例如：`/users/{user_id}`
-  /// [parameters] 对应 query 参数
-  /// [options] 可选的请求配置（用于覆盖默认配置）
+
   Future<Map<String, dynamic>> get({
     required String path,
     Map<String, dynamic>? parameters,
@@ -54,23 +50,21 @@ class HttpUnit {
     }
   }
 
-  /// POST 请求
-  ///
-  /// [path] 对应具体接口路径，例如：`/login/`
-  /// [body] 请求体参数
-  /// [options] 可选的请求配置（用于覆盖默认配置）
-  /// [cancelToken] 可选的取消令牌（用于取消请求）
+
   Future<Map<String, dynamic>> post({
     required String path,
     Map<String, dynamic>? body,
 
   }) async {
     try {
+      LogUtil.guetLog('post请求 path=$path body=$body');
       final response = await _dio.post(
         path,
         data: body,
       );
-      return response.data as Map<String, dynamic>;
+      final res  = response.data as Map<String, dynamic>;
+      LogUtil.guetLog('post返回 $res');
+      return res ;
     } on DioException catch (e) {
       // 处理 Dio 错误
       return _handleDioError(e);

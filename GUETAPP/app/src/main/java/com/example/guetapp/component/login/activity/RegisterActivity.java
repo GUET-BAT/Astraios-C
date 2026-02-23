@@ -10,6 +10,7 @@ import android.widget.Toast;
 import com.example.guetapp.R;
 import com.example.guetapp.activity.BaseActivity;
 import com.example.guetapp.manager.SessionManager;
+import com.example.guetapp.util.AccountCheckUtil;
 
 import java.util.HashMap;
 
@@ -50,20 +51,18 @@ public class RegisterActivity extends BaseActivity {
     @Override
     protected void initListeners() {
         btnBack.setOnClickListener(v -> finish());
-
+        AccountCheckUtil  accountCheckUtil = new AccountCheckUtil(this);
         btnRegister.setOnClickListener(v -> {
             String account = etAccount.getText() == null ? null : etAccount.getText().toString().trim();
             String password = etPassword.getText() == null ? null : etPassword.getText().toString().trim();
-
-            if (TextUtils.isEmpty(account) || TextUtils.isEmpty(password)) {
-                Toast.makeText(this, "请输入账号/手机号和密码", Toast.LENGTH_SHORT).show();
-                return;
+            if(accountCheckUtil.isValidAccountAndPassword(account,password)){
+                doFlutterRegister(account, password);
             }
 
-            // 调用Flutter侧的注册逻辑
-            doFlutterRegister(account, password);
         });
     }
+
+
 
     /**
      * 初始化用于注册调用的FlutterEngine和MethodChannel
@@ -93,17 +92,21 @@ public class RegisterActivity extends BaseActivity {
             @Override
             public void success(Object result) {
                 // Flutter返回bool值，true表示注册成功
-                boolean registerSuccess = result instanceof Boolean ? (Boolean) result : false;
+                int registerReturnCode = (int)result ;
                 
-                if (registerSuccess) {
+                if (registerReturnCode == 0) {
                     // 注册成功后回到登录页，不自动登录
                     SessionManager.logout(RegisterActivity.this);
                     Intent intent = new Intent(RegisterActivity.this, LoginActivity.class);
                     intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     startActivity(intent);
                     finish();
-                } else {
-                    Toast.makeText(RegisterActivity.this, "注册失败，请稍后重试", Toast.LENGTH_SHORT).show();
+                }else if (registerReturnCode == 1){
+                    Toast.makeText(RegisterActivity.this, "参数无效", Toast.LENGTH_SHORT).show();
+                }else if (registerReturnCode == 2){
+                    Toast.makeText(RegisterActivity.this, "用户已存在", Toast.LENGTH_SHORT).show();
+                }else if (registerReturnCode == 3){
+                    Toast.makeText(RegisterActivity.this, "内部错误", Toast.LENGTH_SHORT).show();
                 }
             }
 
@@ -127,6 +130,8 @@ public class RegisterActivity extends BaseActivity {
         }
         super.onDestroy();
     }
+
+
 }
 
 

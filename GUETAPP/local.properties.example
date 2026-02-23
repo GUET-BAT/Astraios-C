@@ -1,0 +1,11 @@
+## 复制本文件为 local.properties 并修改为当前机器的路径
+## 不要提交 local.properties 到 Git
+
+# Android SDK 路径（必填）
+# Windows 示例：sdk.dir=F\:\\Android\\sdk
+# 或使用正斜杠：sdk.dir=F:/Android/sdk
+sdk.dir=请替换为你的Android_SDK路径
+
+# Flutter SDK 路径（必填，用于 Gradle 解析 Flutter Module）
+# Windows 示例：flutter.sdk=C\:\\src\\flutter
+flutter.sdk=请替换为你的Flutter_SDK路径

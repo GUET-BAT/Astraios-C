@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import '../repositories/user_repository.dart';
 import '../services/native_channel_service.dart';
+import '../util/preference_util.dart';
 
 /// 统一管理 MethodChannel 的调用与分发
 class SharedChannel {
@@ -16,6 +17,9 @@ class SharedChannel {
   static const String flutterLogin = 'flutterLogin';
   static const String flutterRegister = 'flutterRegister';
   static const String editHyperlinkAlert = 'EditHyperlinkAlert';
+
+  /// Token refresh 失败：通知原生跳转到 LoginActivity 并提示
+  static const String sessionExpired = 'sessionExpired';
 
   final MethodChannel _channel = const MethodChannel(channelName);
 
@@ -42,13 +46,16 @@ class SharedChannel {
       case editHyperlinkAlert:
         // 示例占位：返回 true 代表已处理
         return true;
+      case sessionExpired:
+        // 通知原生：会话过期，需要跳转登录页
+        return _handleSessionExpired(call);
       default:
         return null;
     }
   }
 
   /// 登录：调用 UserRepository 发起网络请求，返回登录结果
-  /// 原生通过返回值判断登录状态并更新 SessionManager
+  /// 原生通过返回值判断登录状态并更新 SessionManager想
   Future<Map<String, dynamic>> _handleFlutterLogin(MethodCall call) async {
     try {
       final args = Map<String, dynamic>.from(call.arguments as Map);
@@ -59,12 +66,16 @@ class SharedChannel {
       final loginModel = await UserRepository.instance.login(
         userName: userName,
         passWord: passWord,
-        type: 1,
       );
+
+      // 登录成功时，将 Token 的过期时间与有效状态保存到 SharedPreferences
+      if (loginModel.isSuccess && loginModel.data != null) {
+        await PreferenceUtil.saveLoginResult(loginModel, userName);
+      }
 
       // 返回登录结果（原生根据 status、accessToken、refreshToken、userName 判断登录状态）
       return {
-        'status': loginModel.isSuccess ? 200 : loginModel.code,
+        'status': loginModel.isSuccess ? 0 : loginModel.code,
         'msg': loginModel.msg,
         'accessToken': loginModel.data?.accessToken ?? '',
         'refreshToken': loginModel.data?.refreshToken ?? '',
@@ -83,53 +94,44 @@ class SharedChannel {
 
   }
 
+  /// 会话过期：让原生侧跳转登录并提示
+  Future<bool> _handleSessionExpired(MethodCall call) async {
+    try {
+      final args = call.arguments is Map ? Map<String, dynamic>.from(call.arguments as Map) : <String, dynamic>{};
+      // 复用 NativeChannelService 的通用 callNativeFunction（如果可用）
+      // 这里只负责把“会话过期”这个语义交给原生处理
+      final message = (args['message'] as String?) ?? '您的身份信息已过期，请重新登录';
+      await NativeChannelService.callNativeFunction('logout', params: {
+        'message': message,
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   /// 注册：调用 UserRepository 发起网络请求，返回注册结果
   /// 只返回bool值给原生，true表示注册成功，false表示注册失败
-  Future<bool> _handleFlutterRegister(MethodCall call) async {
-    print('═══════════════════════════════════════════════════════════');
-    print('🔵 注册流程开始');
-    print('═══════════════════════════════════════════════════════════');
+  Future<int?> _handleFlutterRegister(MethodCall call) async {
+
     try {
-      print('📝 步骤1: 解析参数');
       final args = Map<String, dynamic>.from(call.arguments as Map);
       final username = args['userName'] as String? ?? '';
       final password = args['passWord'] as String? ?? '';
-      print('   用户名: $username');
-      print('   密码: ${password.isNotEmpty ? '***' : '(空)'}');
 
-      print('📝 步骤2: 准备调用 UserRepository.register()');
       // 调用 UserRepository 发起注册请求
       final result = await UserRepository.instance.register(
         username: username,
         password: password,
       );
-      print('📝 步骤3: UserRepository.register() 调用完成');
-
-      print('═══════════════════════════════════════════════════════════');
-      print('📥 注册请求返回结果:');
-      print('═══════════════════════════════════════════════════════════');
-      print('   返回数据: $result');
 
       // 检查注册结果
       final code = result['code'] as int?;
-      final msg = result['msg'] as String? ?? '';
 
-      print('   解析结果:');
-      print('   code: $code');
-      print('   msg: $msg');
-
-      // 判断是否注册成功：code == 0 且 msg == "success"
-      final isSuccess = code == 0 && msg == 'success';
-      print('   注册${isSuccess ? "成功" : "失败"}');
-      print('═══════════════════════════════════════════════════════════');
-      
-      return isSuccess;
+      return code;
     } catch (e) {
       // 异常时返回false
-      print('═══════════════════════════════════════════════════════════');
-      print('❌ 注册异常: $e');
-      print('═══════════════════════════════════════════════════════════');
-      return false;
+      return -1;
     }
   }
 }

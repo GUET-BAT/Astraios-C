@@ -12,6 +12,7 @@ import com.example.guetapp.R;
 import com.example.guetapp.activity.BaseActivity;
 import com.example.guetapp.manager.SessionManager;
 import com.example.guetapp.plugin.MethodChannelHandler;
+import com.example.guetapp.util.AccountCheckUtil;
 
 import java.util.HashMap;
 
@@ -49,7 +50,6 @@ public class LoginActivity extends BaseActivity {
     protected void initViews() {
         etAccount = findViewById(R.id.et_account);
         etPassword = findViewById(R.id.et_password);
-
         btnAccountLogin = findViewById(R.id.btn_account_login);
         btnPhoneLogin = findViewById(R.id.btn_phone_login);
         btnRegister = findViewById(R.id.btn_register);
@@ -63,12 +63,10 @@ public class LoginActivity extends BaseActivity {
         btnAccountLogin.setOnClickListener(v -> {
             String account = etAccount.getText() == null ? null : etAccount.getText().toString().trim();
             String password = etPassword.getText() == null ? null : etPassword.getText().toString().trim();
-
-            if (TextUtils.isEmpty(account) || TextUtils.isEmpty(password)) {
-                Toast.makeText(this, "请输入账号和密码", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
+            AccountCheckUtil accountCheckUtil = new AccountCheckUtil(this);
+//            if(accountCheckUtil.isValidAccountAndPassword(account,password)){
+//                doFlutterLogin(account, password);
+//            }
             doFlutterLogin(account, password);
         });
 
@@ -118,10 +116,6 @@ public class LoginActivity extends BaseActivity {
      * 调用Flutter侧的登录逻辑
      */
     private void doFlutterLogin(String userName, String passWord) {
-        if (loginChannel == null) {
-            Toast.makeText(this, "Flutter通道未初始化", Toast.LENGTH_SHORT).show();
-            return;
-        }
         HashMap<String, Object> args = new HashMap<>();
         args.put("userName", userName);
         args.put("passWord", passWord);
@@ -131,16 +125,21 @@ public class LoginActivity extends BaseActivity {
                 if (result instanceof HashMap) {
                     HashMap<?, ?> map = (HashMap<?, ?>) result;
                     Object statusObj = map.get("status");
-                    int status = statusObj instanceof Number ? ((Number) statusObj).intValue() : 0;
-                    if (status == 200) {
+                    int status = statusObj instanceof Number ? ((Number) statusObj).intValue() : -1;
+                    if (status == 0) {
                         String access = String.valueOf(map.get("accessToken"));
                         String refresh = String.valueOf(map.get("refreshToken"));
+
                         String userName = String.valueOf(map.get("userName"));
                         SessionManager.setTokens(LoginActivity.this, access, refresh, userName);
                         goMainAndClearBackStack();
                         return;
+                    }else if(status == 1){
+                        Toast.makeText(LoginActivity.this, "参数无效:", Toast.LENGTH_SHORT).show();
+                    }else if(status == 2){
+                        Toast.makeText(LoginActivity.this, "用户名或密码错误" , Toast.LENGTH_SHORT).show();
                     }
-                    Toast.makeText(LoginActivity.this, "登录失败:" + map.get("msg"), Toast.LENGTH_SHORT).show();
+
                 } else {
                     Toast.makeText(LoginActivity.this, "登录失败", Toast.LENGTH_SHORT).show();
                 }
@@ -153,8 +152,9 @@ public class LoginActivity extends BaseActivity {
 
             @Override
             public void notImplemented() {
-                Toast.makeText(LoginActivity.this, "Flutter未实现登录方法", Toast.LENGTH_SHORT).show();
+
             }
+
         });
     }
 
