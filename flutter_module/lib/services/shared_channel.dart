@@ -16,6 +16,7 @@ class SharedChannel {
   static const String httpRequest = 'httpRequest';
   static const String flutterLogin = 'flutterLogin';
   static const String flutterRegister = 'flutterRegister';
+  static const String flutterLogout = 'flutterLogout';
   static const String editHyperlinkAlert = 'EditHyperlinkAlert';
 
   /// Token refresh 失败：通知原生跳转到 LoginActivity 并提示
@@ -40,6 +41,8 @@ class SharedChannel {
         return _handleFlutterLogin(call);
       case flutterRegister:
         return _handleFlutterRegister(call);
+      case flutterLogout:
+        return _handleFlutterLogout();
       case httpRequest:
         // 可在此集中处理原生请求网络的透传，这里返回一个占位
         return {'status': 200, 'msg': 'mock httpRequest'};
@@ -70,7 +73,7 @@ class SharedChannel {
 
       // 登录成功时，将 Token 的过期时间与有效状态保存到 SharedPreferences
       if (loginModel.isSuccess && loginModel.data != null) {
-        await PreferenceUtil.saveLoginResult(loginModel, userName);
+        await PreferenceUtil.instance.saveLoginResult(loginModel);
       }
 
       // 返回登录结果（原生根据 status、accessToken、refreshToken、userName 判断登录状态）
@@ -104,6 +107,15 @@ class SharedChannel {
       await NativeChannelService.callNativeFunction('logout', params: {
         'message': message,
       });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<bool> _handleFlutterLogout() async {
+    try {
+      await PreferenceUtil.instance.clear();
       return true;
     } catch (e) {
       return false;

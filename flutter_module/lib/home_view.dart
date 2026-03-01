@@ -12,8 +12,6 @@ class HomeView extends StatefulWidget {
 class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   String _userDisplayName = '游客';
   bool _isLoading = true;
-  DateTime? _lastRefreshTime;
-  static const Duration _refreshCooldown = Duration(milliseconds: 500);
 
   @override
   void initState() {
@@ -44,17 +42,15 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadUserInfo() async {
-    final bool isLoggedIn = await PreferenceUtil.isLoggedIn();
-    final String? userName = await PreferenceUtil.getUserName();
+    final bool isLoggedIn = await PreferenceUtil.instance.isLoggedIn();
 
     if (mounted) {
       setState(() {
-        if (!isLoggedIn || userName == null || userName.isEmpty) {
+        if (!isLoggedIn) {
           _userDisplayName = '游客';
         } else {
-          _userDisplayName = userName;
+          _userDisplayName = '已登录';
         }
-        _isLoading = false;
       });
     }
   }

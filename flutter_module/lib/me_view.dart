@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'services/native_channel_service.dart';
 import 'model/user_info_model.dart';
-import 'view_model/me_view_model.dart';
+import 'view_model/user_info_view_model.dart';
 import 'util/preference_util.dart';
 import 'util/image_util.dart';
 
@@ -13,7 +13,7 @@ class MeView extends StatefulWidget {
 }
 
 class _MeViewState extends State<MeView> with WidgetsBindingObserver {
-  late final MeViewModel _viewModel = MeViewModel();
+  late final UserInforViewModel _viewModel = UserInforViewModel();
   bool _isGuest = false;
   String? _sessionUserName;
 
@@ -47,16 +47,14 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadSession() async {
-    final bool isLoggedIn = await PreferenceUtil.isLoggedIn();
-    final String? name = await PreferenceUtil.getUserName();
+    final bool isLoggedIn = await PreferenceUtil.instance.isLoggedIn();
     if (mounted) {
       setState(() {
         _isGuest = !isLoggedIn;
-        _sessionUserName =
-            name != null && name.isNotEmpty ? name : '游客';
+        _sessionUserName = '游客';
       });
       if (isLoggedIn) {
-        await _viewModel.loadUserInfo();
+        await _viewModel.getUserInfor();
       }
     }
   }
@@ -240,14 +238,26 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
     return Divider(height: 1, indent: 56, endIndent: 16, color: Colors.grey[200]);
   }
 
+  Future<void> _logout() async {
+    // 先清理 Flutter 侧会话，避免 UI 继续显示旧用户名
+    await PreferenceUtil.instance.clear();
+
+    if (!mounted) return;
+    setState(() {
+      _isGuest = true;
+      _sessionUserName = '游客';
+    });
+
+    // 再通知原生执行退出与跳转
+    await NativeChannelService.callNativeFunction('logout');
+  }
+
   Widget _buildLogoutButton() {
     return SizedBox(
       width: double.infinity,
       height: 50,
       child: OutlinedButton(
-        onPressed: () async {
-          await NativeChannelService.callNativeFunction('logout');
-        },
+        onPressed: _logout,
         style: OutlinedButton.styleFrom(
           foregroundColor: Colors.redAccent,
           side: const BorderSide(color: Colors.redAccent, width: 1),
