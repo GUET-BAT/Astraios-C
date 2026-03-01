@@ -31,7 +31,7 @@ class TokenInterceptor extends Interceptor {
           (k) => k.toLowerCase() == 'authorization',
         );
         if (!hasAuthHeader) {
-          final token = await PreferenceUtil.getAccessToken();
+          final token = await PreferenceUtil.instance.getAccessToken();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -59,7 +59,7 @@ class TokenInterceptor extends Interceptor {
 
           await _refreshAccessTokenIfNeeded();
 
-          final newAccess = await PreferenceUtil.getAccessToken();
+          final newAccess = await PreferenceUtil.instance.getAccessToken();
           if (newAccess == null || newAccess.isEmpty) {
             handler.next(response);
             return;
@@ -108,10 +108,10 @@ class TokenInterceptor extends Interceptor {
     _refreshing = completer.future;
 
     try {
-      final refresh = await PreferenceUtil.getRefreshToken();
+      final refresh = await PreferenceUtil.instance.getRefreshToken();
       if (refresh == null || refresh.isEmpty) {
         LogUtil.guetLogW('no refreshToken, cannot refresh', _tag);
-        await PreferenceUtil.clear();
+        await PreferenceUtil.instance.clear();
         await NativeChannelService.callNativeFunction('logout', params: {
           'message': '您的身份信息已过期，请重新登录',
         });
@@ -135,25 +135,25 @@ class TokenInterceptor extends Interceptor {
         final token = (data is Map) ? (data['access_token'] as String?) : null;
 
         if (ok && token != null && token.isNotEmpty) {
-          await PreferenceUtil.updateAccessToken(token);
+          await PreferenceUtil.instance.updateAccessToken(token);
           LogUtil.guetLog('refresh success, accessToken updated', _tag);
         } else {
           LogUtil.guetLogW('refresh failed, body=$body', _tag);
-          await PreferenceUtil.clear();
+          await PreferenceUtil.instance.clear();
           await NativeChannelService.callNativeFunction('logout', params: {
             'message': '您的身份信息已过期，请重新登录',
           });
         }
       } else {
         LogUtil.guetLogW('refresh failed, invalid body=$body', _tag);
-        await PreferenceUtil.clear();
+        await PreferenceUtil.instance.clear();
         await NativeChannelService.callNativeFunction('logout', params: {
           'message': '您的身份信息已过期，请重新登录',
         });
       }
     } catch (e) {
       LogUtil.guetLogW('refresh exception: $e', _tag);
-      await PreferenceUtil.clear();
+      await PreferenceUtil.instance.clear();
       await NativeChannelService.callNativeFunction('logout', params: {
         'message': '您的身份信息已过期，请重新登录',
       });

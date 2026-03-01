@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'services/native_channel_service.dart';
+import 'repositories/user_repository.dart';
 import 'model/user_info_model.dart';
-import 'view_model/me_view_model.dart';
+import 'view_model/user_info_view_model.dart';
+import 'edit_profile_view.dart';
 import 'util/preference_util.dart';
 import 'util/image_util.dart';
 
@@ -13,7 +15,7 @@ class MeView extends StatefulWidget {
 }
 
 class _MeViewState extends State<MeView> with WidgetsBindingObserver {
-  late final MeViewModel _viewModel = MeViewModel();
+  late final UserInforViewModel _viewModel = UserInforViewModel();
   bool _isGuest = false;
   String? _sessionUserName;
 
@@ -47,16 +49,14 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadSession() async {
-    final bool isLoggedIn = await PreferenceUtil.isLoggedIn();
-    final String? name = await PreferenceUtil.getUserName();
+    final bool isLoggedIn = await PreferenceUtil.instance.isLoggedIn();
     if (mounted) {
       setState(() {
         _isGuest = !isLoggedIn;
-        _sessionUserName =
-            name != null && name.isNotEmpty ? name : '游客';
+        _sessionUserName = '游客';
       });
       if (isLoggedIn) {
-        await _viewModel.loadUserInfo();
+        await _viewModel.getUserInfor();
       }
     }
   }
@@ -209,9 +209,7 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
       ),
       child: Column(
         children: [
-          _buildMenuItem(Icons.person_outline, '个人资料', () {
-            NativeChannelService.showToast('敬请期待');
-          }),
+          _buildMenuItem(Icons.person_outline, '编辑资料', _goEditProfile),
           _buildDivider(),
           _buildMenuItem(Icons.settings_outlined, '通用设置', () {
             NativeChannelService.showToast('通用设置');
@@ -240,14 +238,69 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
     return Divider(height: 1, indent: 56, endIndent: 16, color: Colors.grey[200]);
   }
 
+  Future<void> _goEditProfile() async {
+    final current = _viewModel.userInfo;
+    if (current == null) {
+      await NativeChannelService.showToast('用户信息加载中，请稍后重试');
+      return;
+    }
+
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EditProfileView(initialInfo: current),
+      ),
+    );
+
+    if (updated == true) {
+      await _viewModel.getUserInfor();
+      if (!mounted) return;
+      await NativeChannelService.showToast('资料更新成功');
+    }
+  }
+
+  Future<void> _logout() async {
+    // 先调用服务端退出接口
+    final res = await UserRepository.instance.logout();
+    final code = res['code'];
+    final message = (res['message'] ?? '').toString();
+
+    if (code != 0) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('退出失败'),
+          content: Text(message.isEmpty ? '请求失败，请稍后重试' : message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // 再清理 Flutter 侧会话，避免 UI 继续显示旧状态
+    await PreferenceUtil.instance.clear();
+
+    if (!mounted) return;
+    setState(() {
+      _isGuest = true;
+      _sessionUserName = '游客';
+    });
+
+    // 再通知原生执行退出与跳转
+    await NativeChannelService.callNativeFunction('logout');
+  }
+
   Widget _buildLogoutButton() {
     return SizedBox(
       width: double.infinity,
       height: 50,
       child: OutlinedButton(
-        onPressed: () async {
-          await NativeChannelService.callNativeFunction('logout');
-        },
+        onPressed: _logout,
         style: OutlinedButton.styleFrom(
           foregroundColor: Colors.redAccent,
           side: const BorderSide(color: Colors.redAccent, width: 1),
