@@ -51,6 +51,35 @@ class UserRepository {
     return null;
   }
 
+  /// 更新用户资料
+  Future<Map<String, dynamic>> updateUserInfo({
+    required Map<String, dynamic> userInfo,
+  }) async {
+    try {
+      final res = await HttpUnit.shared.post(
+        path: '/api/v1/users/user-data',
+        body: {
+          'user_info': userInfo,
+        },
+      );
+      return res;
+    } catch (e, stackTrace) {
+      LogUtil.guetLogEWithError('更新用户资料异常', e, stackTrace, tag);
+      rethrow;
+    }
+  }
+
+  /// 退出登录
+  Future<Map<String, dynamic>> logout() async {
+    try {
+      final res = await HttpUnit.shared.post(path: '/api/v1/users/logout');
+      return res;
+    } catch (e, stackTrace) {
+      LogUtil.guetLogEWithError('退出登录异常', e, stackTrace, tag);
+      rethrow;
+    }
+  }
+
   //注册
   Future<Map<String, dynamic>> register({
     required String username,

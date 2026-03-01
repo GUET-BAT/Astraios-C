@@ -67,6 +67,7 @@ class HttpUnit {
       return res ;
     } on DioException catch (e) {
       // 处理 Dio 错误
+      LogUtil.guetLog('post请求失败 path=$path error=$e');
       return _handleDioError(e);
     } catch (e) {
       // 处理其他错误
@@ -81,7 +82,6 @@ class HttpUnit {
   /// 处理 Dio 错误，转换为统一的错误格式
   Map<String, dynamic> _handleDioError(DioException error) {
     String errorMsg = '网络请求失败';
-    
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
