@@ -52,6 +52,8 @@ class UserRepository {
   }
 
   /// 更新用户资料
+  /// 请求体：{ "user_info": { "nickname", "gender", "birthday", "bio", "city", "school", ... } }
+  /// 成功响应：{ "code": 0, "message": "", "data": { "user_info": { ... } } }
   Future<Map<String, dynamic>> updateUserInfo({
     required Map<String, dynamic> userInfo,
   }) async {
@@ -67,6 +69,16 @@ class UserRepository {
       LogUtil.guetLogEWithError('更新用户资料异常', e, stackTrace, tag);
       rethrow;
     }
+  }
+
+  /// 更新用户资料并解析成功响应中的 data.user_info 为 UserInfoModel
+  Future<UserInfoModel?> updateUserInfoAndParse({
+    required Map<String, dynamic> userInfo,
+  }) async {
+    final res = await updateUserInfo(userInfo: userInfo);
+    final code = res['code'] is num ? (res['code'] as num).toInt() : res['code'] as int?;
+    if (code != 0) return null;
+    return UserInfoModel.fromApiJson(res);
   }
 
   /// 退出登录

@@ -16,6 +16,9 @@ class EditProfileView extends StatefulWidget {
 class _EditProfileViewState extends State<EditProfileView> {
   late TextEditingController _nickNameController;
   late TextEditingController _bioController;
+  late TextEditingController _birthdayController;
+  late TextEditingController _cityController;
+  late TextEditingController _schoolController;
   late int _gender;
   bool _saving = false;
 
@@ -24,6 +27,9 @@ class _EditProfileViewState extends State<EditProfileView> {
     super.initState();
     _nickNameController = TextEditingController(text: widget.initialInfo.nickName);
     _bioController = TextEditingController(text: widget.initialInfo.bio);
+    _birthdayController = TextEditingController(text: widget.initialInfo.birthday);
+    _cityController = TextEditingController(text: widget.initialInfo.city);
+    _schoolController = TextEditingController(text: widget.initialInfo.school);
     _gender = widget.initialInfo.gender;
   }
 
@@ -31,7 +37,22 @@ class _EditProfileViewState extends State<EditProfileView> {
   void dispose() {
     _nickNameController.dispose();
     _bioController.dispose();
+    _birthdayController.dispose();
+    _cityController.dispose();
+    _schoolController.dispose();
     super.dispose();
+  }
+
+  /// 构建与 API 请求示例一致的 user_info 对象
+  Map<String, dynamic> _buildUserInfoBody() {
+    return {
+      'nickname': _nickNameController.text.trim(),
+      'gender': _gender,
+      'birthday': _birthdayController.text.trim(),
+      'bio': _bioController.text.trim(),
+      'city': _cityController.text.trim(),
+      'school': _schoolController.text.trim(),
+    };
   }
 
   Future<void> _save() async {
@@ -44,19 +65,16 @@ class _EditProfileViewState extends State<EditProfileView> {
     setState(() => _saving = true);
     try {
       final res = await UserRepository.instance.updateUserInfo(
-        userInfo: {
-          'nickname': nickName,
-          'gender': _gender,
-          'bio': _bioController.text.trim(),
-        },
+        userInfo: _buildUserInfoBody(),
       );
-      final code = res['code'] as int? ?? -1;
+      final code = res['code'] is num ? (res['code'] as num).toInt() : res['code'] as int?;
+      final message = (res['message'] ?? '') as String;
       if (code == 0 && mounted) {
         Navigator.of(context).pop(true);
       } else {
         if (mounted) {
           await NativeChannelService.showToast(
-            (res['message'] ?? '保存失败') as String,
+            message.isNotEmpty ? message : '保存失败',
           );
         }
       }
@@ -126,6 +144,15 @@ class _EditProfileViewState extends State<EditProfileView> {
             ),
             const SizedBox(height: 16),
             TextField(
+              controller: _birthdayController,
+              decoration: const InputDecoration(
+                labelText: '生日',
+                hintText: '2000-01-01',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
               controller: _bioController,
               decoration: const InputDecoration(
                 labelText: '个人简介',
@@ -134,6 +161,39 @@ class _EditProfileViewState extends State<EditProfileView> {
               ),
               maxLines: 3,
               maxLength: 200,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _cityController,
+              decoration: const InputDecoration(
+                labelText: '城市',
+                hintText: '广州',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _schoolController,
+              decoration: const InputDecoration(
+                labelText: '学校',
+                hintText: '某大学',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('确认'),
+              ),
             ),
           ],
         ),
