@@ -107,6 +107,16 @@ class SharedPreferenceUtil {
     await save(KEY_ACCESS_TOKEN, newAccessToken);
   }
 
+  /// 从原生回传的登录结果同步 token（每次登录成功后调用，保证后续请求带新 token）
+  static Future<void> saveTokensFromNative(String? accessToken, String? refreshToken) async {
+    if (accessToken != null && accessToken.isNotEmpty) {
+      await save(KEY_ACCESS_TOKEN, accessToken);
+    }
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await save(KEY_REFRESH_TOKEN, refreshToken);
+    }
+  }
+
   /// 退出登录：清除本地 token
   static Future<void> clear() async {
     await remove(KEY_ACCESS_TOKEN);

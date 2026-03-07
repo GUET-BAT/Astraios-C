@@ -49,12 +49,27 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadSession() async {
-    final bool isLoggedIn = await SharedPreferenceUtil.isLoggedIn();
+    // 优先从原生 SessionManager 获取登录状态和用户名
+    final native = await NativeChannelService.getUserData();
     if (!mounted) return;
+
+    final bool isLoggedIn = (native['isLoggedIn'] == true) && (native['isGuest'] != true);
+    final String nativeName = (native['userName'] as String?) ?? '';
+
+    // 每次有登录态时把原生 token 同步到 Flutter，保证后续请求都带新 token
+    if (isLoggedIn) {
+      final accessToken = native['accessToken'] as String?;
+      final refreshToken = native['refreshToken'] as String?;
+      if (accessToken != null && accessToken.isNotEmpty) {
+        await SharedPreferenceUtil.saveTokensFromNative(accessToken, refreshToken);
+      }
+    }
+
     setState(() {
       _isGuest = !isLoggedIn;
-      _sessionUserName = '游客';
+      _sessionUserName = isLoggedIn && nativeName.isNotEmpty ? nativeName : '游客';
     });
+
     if (isLoggedIn) {
       await _viewModel.getUserInfor();
       if (mounted) setState(() {});

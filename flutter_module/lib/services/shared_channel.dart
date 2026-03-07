@@ -71,7 +71,7 @@ class SharedChannel {
         passWord: passWord,
       );
 
-      // 登录成功时，将 Token 的过期时间与有效状态保存到 SharedPreferences
+      // 每次登录成功都保存新 token，后续请求由 TokenInterceptor 自动带新 token
       if (loginModel.isSuccess && loginModel.data != null) {
         await SharedPreferenceUtil.saveLoginResult(loginModel);
       }

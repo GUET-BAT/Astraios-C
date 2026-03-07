@@ -43,8 +43,21 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadUserInfo() async {
-    final bool isLoggedIn = await SharedPreferenceUtil.isLoggedIn();
+    // 先从原生 SessionManager 获取登录状态和用户名，保证多次登录/退出后一致
+    final native = await NativeChannelService.getUserData();
     if (!mounted) return;
+
+    final bool isLoggedIn = (native['isLoggedIn'] == true) && (native['isGuest'] != true);
+    final String nativeName = (native['userName'] as String?) ?? '';
+
+    // 每次有登录态时把原生 token 同步到 Flutter，保证后续请求都带新 token
+    if (isLoggedIn) {
+      final accessToken = native['accessToken'] as String?;
+      final refreshToken = native['refreshToken'] as String?;
+      if (accessToken != null && accessToken.isNotEmpty) {
+        await SharedPreferenceUtil.saveTokensFromNative(accessToken, refreshToken);
+      }
+    }
 
     if (!isLoggedIn) {
       setState(() {
@@ -55,18 +68,19 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     }
 
     try {
+      // 尝试从后端获取更完整的用户信息
       final info = await UserRepository.instance.fetchUserInfo();
       final name = info.nickName.isNotEmpty ? info.nickName : info.userId;
       if (mounted) {
         setState(() {
-          _userDisplayName = name.isNotEmpty ? name : '已登录';
+          _userDisplayName = name.isNotEmpty ? name : (nativeName.isNotEmpty ? nativeName : '已登录');
           _isLoading = false;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _userDisplayName = '已登录';
+          _userDisplayName = nativeName.isNotEmpty ? nativeName : '已登录';
           _isLoading = false;
         });
       }
