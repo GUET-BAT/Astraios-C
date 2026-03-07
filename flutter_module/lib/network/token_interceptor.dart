@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../Util/logUtil.dart';
 import '../services/native_channel_service.dart';
-import '../util/preference_util.dart';
+import '../util/shared_preference_util.dart';
 
 /// Token 拦截器：
 /// - 请求前：若本地有 accessToken，则自动加入请求头 Authorization: Bearer <accessToken>
@@ -31,7 +31,7 @@ class TokenInterceptor extends Interceptor {
           (k) => k.toLowerCase() == 'authorization',
         );
         if (!hasAuthHeader) {
-          final token = await PreferenceUtil.instance.getAccessToken();
+          final token = await SharedPreferenceUtil.getAccessToken();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -41,6 +41,80 @@ class TokenInterceptor extends Interceptor {
       LogUtil.guetLogW('onRequest attach token failed: $e', _tag);
     }
     handler.next(options);
+  }
+
+  /// 是否为退出登录请求（此类请求收到 401/code7 时不重试，仅清 token 并通知原生）
+  bool _isLogoutRequest(RequestOptions options) {
+    final path = (options.uri.path).toLowerCase();
+    return path.contains('logout');
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) async {
+    try {
+      final data = err.response?.data;
+      if (data is Map) {
+        final code = data['code'];
+        final isExpiredCode = code is num ? code.toInt() == 7 : code == 7;
+        final skip = err.requestOptions.extra[_extraSkipAuth] == true;
+        final retried = err.requestOptions.extra[_extraRetried] == true;
+
+        if (isExpiredCode && !skip && !retried) {
+          LogUtil.guetLogW('accessToken expired(code=7) in onError, refreshing...', _tag);
+
+          if (_isLogoutRequest(err.requestOptions)) {
+            await SharedPreferenceUtil.clear();
+            await NativeChannelService.callNativeFunction('logout', params: {
+              'message': '您的身份信息已过期，请重新登录',
+            });
+            handler.next(err);
+            return;
+          }
+
+          await _refreshAccessTokenIfNeeded();
+
+          final newAccess = await SharedPreferenceUtil.getAccessToken();
+          if (newAccess == null || newAccess.isEmpty) {
+            handler.next(err);
+            return;
+          }
+
+          final RequestOptions req = err.requestOptions;
+          final Options opts = Options(
+            method: req.method,
+            headers: Map<String, dynamic>.from(req.headers)
+              ..['Authorization'] = 'Bearer $newAccess',
+            responseType: req.responseType,
+            contentType: req.contentType,
+            followRedirects: req.followRedirects,
+            receiveDataWhenStatusError: req.receiveDataWhenStatusError,
+            validateStatus: req.validateStatus,
+            sendTimeout: req.sendTimeout,
+            receiveTimeout: req.receiveTimeout,
+            extra: Map<String, dynamic>.from(req.extra)..[_extraRetried] = true,
+          );
+
+          try {
+            final retryResponse = await _dio.request<dynamic>(
+              req.path,
+              data: req.data,
+              queryParameters: req.queryParameters,
+              options: opts,
+              cancelToken: req.cancelToken,
+              onReceiveProgress: req.onReceiveProgress,
+              onSendProgress: req.onSendProgress,
+            );
+            handler.resolve(retryResponse);
+            return;
+          } catch (e) {
+            LogUtil.guetLogW('onError retry failed: $e', _tag);
+          }
+        }
+      }
+    } catch (e) {
+      LogUtil.guetLogW('onError refresh/retry failed: $e', _tag);
+    }
+    handler.next(err);
   }
 
   @override
@@ -59,7 +133,7 @@ class TokenInterceptor extends Interceptor {
 
           await _refreshAccessTokenIfNeeded();
 
-          final newAccess = await PreferenceUtil.instance.getAccessToken();
+          final newAccess = await SharedPreferenceUtil.getAccessToken();
           if (newAccess == null || newAccess.isEmpty) {
             handler.next(response);
             return;
@@ -108,10 +182,10 @@ class TokenInterceptor extends Interceptor {
     _refreshing = completer.future;
 
     try {
-      final refresh = await PreferenceUtil.instance.getRefreshToken();
+      final refresh = await SharedPreferenceUtil.getRefreshToken();
       if (refresh == null || refresh.isEmpty) {
         LogUtil.guetLogW('no refreshToken, cannot refresh', _tag);
-        await PreferenceUtil.instance.clear();
+        await SharedPreferenceUtil.clear();
         await NativeChannelService.callNativeFunction('logout', params: {
           'message': '您的身份信息已过期，请重新登录',
         });
@@ -135,25 +209,25 @@ class TokenInterceptor extends Interceptor {
         final token = (data is Map) ? (data['access_token'] as String?) : null;
 
         if (ok && token != null && token.isNotEmpty) {
-          await PreferenceUtil.instance.updateAccessToken(token);
+          await SharedPreferenceUtil.updateAccessToken(token);
           LogUtil.guetLog('refresh success, accessToken updated', _tag);
         } else {
           LogUtil.guetLogW('refresh failed, body=$body', _tag);
-          await PreferenceUtil.instance.clear();
+          await SharedPreferenceUtil.clear();
           await NativeChannelService.callNativeFunction('logout', params: {
             'message': '您的身份信息已过期，请重新登录',
           });
         }
       } else {
         LogUtil.guetLogW('refresh failed, invalid body=$body', _tag);
-        await PreferenceUtil.instance.clear();
+        await SharedPreferenceUtil.clear();
         await NativeChannelService.callNativeFunction('logout', params: {
           'message': '您的身份信息已过期，请重新登录',
         });
       }
     } catch (e) {
       LogUtil.guetLogW('refresh exception: $e', _tag);
-      await PreferenceUtil.instance.clear();
+      await SharedPreferenceUtil.clear();
       await NativeChannelService.callNativeFunction('logout', params: {
         'message': '您的身份信息已过期，请重新登录',
       });

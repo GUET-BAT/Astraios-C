@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'services/native_channel_service.dart';
-import 'util/preference_util.dart';
+import 'util/shared_preference_util.dart';
+import 'repositories/user_repository.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({Key? key}) : super(key: key);
@@ -42,16 +43,33 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadUserInfo() async {
-    final bool isLoggedIn = await PreferenceUtil.instance.isLoggedIn();
+    final bool isLoggedIn = await SharedPreferenceUtil.isLoggedIn();
+    if (!mounted) return;
 
-    if (mounted) {
+    if (!isLoggedIn) {
       setState(() {
-        if (!isLoggedIn) {
-          _userDisplayName = '游客';
-        } else {
-          _userDisplayName = '已登录';
-        }
+        _userDisplayName = '游客';
+        _isLoading = false;
       });
+      return;
+    }
+
+    try {
+      final info = await UserRepository.instance.fetchUserInfo();
+      final name = info.nickName.isNotEmpty ? info.nickName : info.userId;
+      if (mounted) {
+        setState(() {
+          _userDisplayName = name.isNotEmpty ? name : '已登录';
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _userDisplayName = '已登录';
+          _isLoading = false;
+        });
+      }
     }
   }
 

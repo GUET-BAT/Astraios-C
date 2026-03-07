@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import '../repositories/user_repository.dart';
 import '../services/native_channel_service.dart';
-import '../util/preference_util.dart';
+import '../util/shared_preference_util.dart';
 
 /// 统一管理 MethodChannel 的调用与分发
 class SharedChannel {
@@ -73,7 +73,7 @@ class SharedChannel {
 
       // 登录成功时，将 Token 的过期时间与有效状态保存到 SharedPreferences
       if (loginModel.isSuccess && loginModel.data != null) {
-        await PreferenceUtil.instance.saveLoginResult(loginModel);
+        await SharedPreferenceUtil.saveLoginResult(loginModel);
       }
 
       // 返回登录结果（原生根据 status、accessToken、refreshToken、userName 判断登录状态）
@@ -115,7 +115,7 @@ class SharedChannel {
 
   Future<bool> _handleFlutterLogout() async {
     try {
-      await PreferenceUtil.instance.clear();
+      await SharedPreferenceUtil.clear();
       return true;
     } catch (e) {
       return false;
