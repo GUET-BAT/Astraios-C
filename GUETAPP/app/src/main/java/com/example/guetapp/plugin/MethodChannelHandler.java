@@ -155,10 +155,12 @@ public class MethodChannelHandler implements MethodChannel.MethodCallHandler {
                 boolean isGuest = com.example.guetapp.manager.SessionManager.isGuest(ctx);
                 String userName = com.example.guetapp.manager.SessionManager.getUserName(ctx);
                 String access = com.example.guetapp.manager.SessionManager.getAccessToken(ctx);
+                String refresh = com.example.guetapp.manager.SessionManager.getRefreshToken(ctx);
                 userData.put("isLoggedIn", isLoggedIn);
                 userData.put("isGuest", isGuest);
                 userData.put("userName", userName);
                 userData.put("accessToken", access);
+                userData.put("refreshToken", refresh != null ? refresh : "");
             }
         } catch (Exception e) {
             Log.w(TAG, "getUserData error: " + e.getMessage());

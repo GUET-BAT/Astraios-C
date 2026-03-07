@@ -4,7 +4,7 @@ import 'repositories/user_repository.dart';
 import 'model/user_info_model.dart';
 import 'view_model/user_info_view_model.dart';
 import 'edit_profile_view.dart';
-import 'util/preference_util.dart';
+import 'util/shared_preference_util.dart';
 import 'util/image_util.dart';
 
 class MeView extends StatefulWidget {
@@ -49,15 +49,30 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
   }
 
   Future<void> _loadSession() async {
-    final bool isLoggedIn = await PreferenceUtil.instance.isLoggedIn();
-    if (mounted) {
-      setState(() {
-        _isGuest = !isLoggedIn;
-        _sessionUserName = '游客';
-      });
-      if (isLoggedIn) {
-        await _viewModel.getUserInfor();
+    // 优先从原生 SessionManager 获取登录状态和用户名
+    final native = await NativeChannelService.getUserData();
+    if (!mounted) return;
+
+    final bool isLoggedIn = (native['isLoggedIn'] == true) && (native['isGuest'] != true);
+    final String nativeName = (native['userName'] as String?) ?? '';
+
+    // 每次有登录态时把原生 token 同步到 Flutter，保证后续请求都带新 token
+    if (isLoggedIn) {
+      final accessToken = native['accessToken'] as String?;
+      final refreshToken = native['refreshToken'] as String?;
+      if (accessToken != null && accessToken.isNotEmpty) {
+        await SharedPreferenceUtil.saveTokensFromNative(accessToken, refreshToken);
       }
+    }
+
+    setState(() {
+      _isGuest = !isLoggedIn;
+      _sessionUserName = isLoggedIn && nativeName.isNotEmpty ? nativeName : '游客';
+    });
+
+    if (isLoggedIn) {
+      await _viewModel.getUserInfor();
+      if (mounted) setState(() {});
     }
   }
 
@@ -259,31 +274,33 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
   }
 
   Future<void> _logout() async {
-    // 先调用服务端退出接口
-    final res = await UserRepository.instance.logout();
-    final code = res['code'];
-    final message = (res['message'] ?? '').toString();
+    try {
+      final res = await UserRepository.instance.logout();
+      final code = res['code'];
+      final message = (res['message'] ?? '').toString();
 
-    if (code != 0) {
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('退出失败'),
-          content: Text(message.isEmpty ? '请求失败，请稍后重试' : message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('确定'),
-            ),
-          ],
-        ),
-      );
-      return;
+      if (code != 0) {
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('退出失败'),
+            content: Text(message.isEmpty ? '请求失败，请稍后重试' : message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+    } catch (_) {
+      // 接口异常（如 401/code7）时仍清理本地并退出，保证用户能退出
     }
 
-    // 再清理 Flutter 侧会话，避免 UI 继续显示旧状态
-    await PreferenceUtil.instance.clear();
+    await SharedPreferenceUtil.clear();
 
     if (!mounted) return;
     setState(() {
@@ -291,7 +308,6 @@ class _MeViewState extends State<MeView> with WidgetsBindingObserver {
       _sessionUserName = '游客';
     });
 
-    // 再通知原生执行退出与跳转
     await NativeChannelService.callNativeFunction('logout');
   }
 
