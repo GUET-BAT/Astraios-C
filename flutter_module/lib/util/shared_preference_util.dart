@@ -122,4 +122,8 @@ class SharedPreferenceUtil {
     await remove(KEY_ACCESS_TOKEN);
     await remove(KEY_REFRESH_TOKEN);
   }
+
+  static Future<void> clearAccessToken() async {
+    await remove(KEY_ACCESS_TOKEN);
+  }
 }

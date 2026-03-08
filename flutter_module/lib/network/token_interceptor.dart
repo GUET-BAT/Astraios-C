@@ -194,7 +194,10 @@ class TokenInterceptor extends Interceptor {
       }
 
       final resp = await _dio.post<dynamic>(
-        'api/v1/auth/refresh',
+        '/api/v1/users/refresh',
+        data: {
+          'refresh_token': refresh,
+        },
         options: Options(
           headers: {'Authorization': 'Bearer $refresh'},
           extra: {_extraSkipAuth: true},
